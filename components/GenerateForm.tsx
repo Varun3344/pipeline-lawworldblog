@@ -129,6 +129,7 @@ export default function GenerateForm({ judgements }: { judgements: JudgementSumm
                 <Link href={`/articles/${result.article.slug}`} className="text-blue-600 hover:underline dark:text-blue-400">
                   /articles/{result.article.slug}
                 </Link>
+                <span className="ml-2 text-xs text-zinc-500">[{result.article.regions.join(", ") || "no region"}]</span>
               </li>
             )}
             {result.blog && (
@@ -137,6 +138,7 @@ export default function GenerateForm({ judgements }: { judgements: JudgementSumm
                 <Link href={`/blogs/${result.blog.slug}`} className="text-blue-600 hover:underline dark:text-blue-400">
                   /blogs/{result.blog.slug}
                 </Link>
+                <span className="ml-2 text-xs text-zinc-500">[{result.blog.regions.join(", ") || "no region"}]</span>
               </li>
             )}
             <li>

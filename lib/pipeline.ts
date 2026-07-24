@@ -19,6 +19,7 @@ export interface SavedPiece {
   slug: string
   created: boolean
   title: string
+  regions: string[]
 }
 
 export interface PipelineResult {
@@ -53,13 +54,19 @@ function seedFrom(text: string, n: number): string {
   return text.trim().split(/\s+/).slice(0, n).join(' ')
 }
 
+/** Normalise filter regions: trim, drop blanks/UI-only values, dedupe. */
+function cleanRegions(regions: string[]): string[] {
+  const drop = new Set(['', 'all', 'lawworld'])
+  return [...new Set(regions.map((r) => (r || '').trim()).filter((r) => !drop.has(r.toLowerCase())))]
+}
+
 /** A few seeds of varying breadth so DataForSEO returns more related keywords. */
 function keywordSeeds(hint: string): string[] {
   return [...new Set([seedFrom(hint, 8), seedFrom(hint, 4), seedFrom(hint, 2)])].filter(Boolean)
 }
 
 async function runGeneration(
-  input: { seedHint: string; source: string; mode: GenMode; source_job_id: string; source_bestlaw_id: string },
+  input: { seedHint: string; source: string; mode: GenMode; source_job_id: string; source_bestlaw_id: string; court?: string },
   options: PipelineOptions
 ): Promise<PipelineResult> {
   const log = options.log ?? noop
@@ -103,6 +110,9 @@ async function runGeneration(
     const which = kind === 'articles' ? 'article' : 'blog'
     log('write', `writing ${which} with Claude...`)
     const piece = await generatePiece(which, { source: input.source, mode: input.mode, keywords })
+    // Judgement court is authoritative; topic mode uses Claude's classification
+    // (empty when the content doesn't clearly belong to a specific court).
+    const regions = cleanRegions(input.court ? [input.court] : piece.regions)
     const image = await makeImage(piece.image_prompt, `${baseId}-${which}`)
     await ensureContentIndexes(kind)
     const slug = slugify(piece.title)
@@ -112,6 +122,7 @@ async function runGeneration(
       slug,
       category: piece.category,
       categorySlug: slugify(piece.categorySlug || piece.category),
+      regions,
       title: piece.title,
       seoTitle: piece.seoTitle,
       metaDescription: piece.metaDescription,
@@ -133,8 +144,8 @@ async function runGeneration(
       status,
       published_at: status === 'published' ? now : null,
     })
-    log('db', `${created ? 'Created' : 'Updated'} ${kind}/${slug}`)
-    return { slug, created, title: piece.title }
+    log('db', `${created ? 'Created' : 'Updated'} ${kind}/${slug} [${regions.join(', ')}]`)
+    return { slug, created, title: piece.title, regions }
   }
 
   // Run the requested type(s) in parallel.
@@ -171,6 +182,7 @@ export async function runJudgementPipeline(
       mode: 'judgement',
       source_job_id: jobId,
       source_bestlaw_id: judgement.bestlaw_id,
+      court: judgement.court,
     },
     options
   )

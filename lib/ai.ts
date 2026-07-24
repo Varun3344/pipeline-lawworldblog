@@ -20,6 +20,7 @@ export interface GeneratedPiece {
   excerpt: string
   category: string
   categorySlug: string
+  regions: string[]
   tags: string[]
   image_prompt: string
   freeBlocks: Block[]
@@ -39,10 +40,9 @@ const blockSchema = {
     {
       type: 'object',
       additionalProperties: false,
-      required: ['type', 'level', 'text'],
+      required: ['type', 'text'],
       properties: {
         type: { const: 'heading' },
-        level: { type: 'integer', enum: [2, 3] },
         text: { type: 'string' },
       },
     },
@@ -65,6 +65,7 @@ const PIECE_SCHEMA = {
     'excerpt',
     'category',
     'categorySlug',
+    'regions',
     'tags',
     'image_prompt',
     'freeBlocks',
@@ -77,6 +78,7 @@ const PIECE_SCHEMA = {
     excerpt: { type: 'string' },
     category: { type: 'string' },
     categorySlug: { type: 'string' },
+    regions: { type: 'array', items: { type: 'string' } },
     tags: { type: 'array', items: { type: 'string' } },
     image_prompt: { type: 'string' },
     freeBlocks: { type: 'array', items: blockSchema },
@@ -93,15 +95,15 @@ FORBIDDEN PHRASES (never use): "delve into", "navigate the complexities", "in to
 
 OUTPUT IS STRUCTURED BLOCKS, not HTML or markdown. Each block is one of:
 - { "type": "paragraph", "text": "..." }
-- { "type": "heading", "level": 2 or 3, "text": "..." }   (level 2 = H2 section, level 3 = H3 sub-section)
+- { "type": "heading", "text": "..." }   (a section heading)
 - { "type": "list", "items": ["...", "..."] }
-"title" is the H1. Use H2 headings to structure sections and H3 for sub-points.
+"title" is the H1. Use heading blocks to break the body into clear sections.
 
 FREE vs GATED SPLIT (critical):
 - "freeBlocks" = the FIRST 30-40% of the piece: a strong opening that delivers the core answer AND naturally contains EVERY target keyword (no stuffing). This is the free, indexable, conversion section. Lead with the primary keyword in the first paragraph.
-- "gatedBlocks" = the remaining 60-70%: the deeper analysis, structured with multiple H2/H3 headings and lists.
+- "gatedBlocks" = the remaining 60-70%: the deeper analysis, structured with multiple heading blocks and at least one list.
 
-SEO/AEO: primary keyword in "title", "seoTitle", "metaDescription", and the first freeBlocks paragraph. "metaDescription" <= 155 chars. "seoTitle" <= 60 chars. "excerpt" <= 160 chars. "category" is a human label (e.g. "Criminal Law", "AI in Law"); "categorySlug" is its lowercase-hyphenated form. "tags" = 3-6 short topical tags. Respond ONLY with the JSON object matching the schema.`
+SEO/AEO: primary keyword in "title", "seoTitle", "metaDescription", and the first freeBlocks paragraph. "metaDescription" <= 155 chars. "seoTitle" <= 60 chars. "excerpt" <= 160 chars. "category" is a human label (e.g. "Criminal Law", "AI in Law"); "categorySlug" is its lowercase-hyphenated form. "regions" is an array of the filter values this piece genuinely belongs to. Use ONLY these allowed values, and ONLY when the content is actually about them: "India" (pan-India / general Indian law), "Supreme Court" (arises from or is chiefly about the Supreme Court of India), or a specific High Court named exactly (e.g. "Karnataka High Court", "Delhi High Court", "Bombay High Court"). If none clearly applies, return an empty array []. NEVER include "LawWorld" or "All", and do NOT guess or force a value. "tags" = 3-6 short topical tags. Respond ONLY with the JSON object matching the schema.`
 
 export async function generatePiece(
   kind: 'article' | 'blog',
@@ -131,7 +133,7 @@ REQUIREMENTS:
 - ${lengths}
 - ${sourceRules}
 - freeBlocks: the first 30-40%, keyword-rich, with the core answer up front.
-- gatedBlocks: the rest, with multiple H2 (level 2) and H3 (level 3) headings and at least one list.
+- gatedBlocks: the rest, with multiple heading blocks and at least one list.
 - Generate a compelling title (H1), an SEO title, a meta description, an excerpt, a category + categorySlug, and 3-6 tags.
 
 Return the JSON object matching the schema.`

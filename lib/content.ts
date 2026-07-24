@@ -6,10 +6,10 @@ export type ContentKind = 'articles' | 'blogs'
 export type ContentType = 'article' | 'blog' | 'news'
 export type ContentStatus = 'draft' | 'published'
 
-/** Content blocks (free preview vs gated). Headings carry a level for H2/H3. */
+/** Content blocks (free preview vs gated). Matches the main app's ContentBlock. */
 export type Block =
   | { type: 'paragraph'; text: string }
-  | { type: 'heading'; level: 2 | 3; text: string }
+  | { type: 'heading'; text: string }
   | { type: 'list'; items: string[] }
 
 /** Document stored in the `articles` / `blogs` collections. */
@@ -19,6 +19,7 @@ export interface ContentDoc {
   slug: string
   category: string
   categorySlug: string
+  regions: string[] // filter chips, e.g. ["Supreme Court"] — only those it truly belongs to
   title: string // H1
   seoTitle: string
   metaDescription: string
